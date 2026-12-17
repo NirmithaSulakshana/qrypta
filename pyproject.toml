@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qrypta"
+dynamic = ["version"]            # single source of truth: src/qrypta/__init__.py
+description = "A modern desktop QR code generator with design templates"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Nirmitha Sulakshana" }]
+keywords = ["qr-code", "qrcode", "generator", "tkinter", "desktop", "windows"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+    "qrcode[pil]>=7.4",
+    "Pillow>=10.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+build = ["pyinstaller>=6.0"]
+
+[project.urls]
+Homepage = "https://github.com/NirmithaSulakshana/qrypta"
+Issues = "https://github.com/NirmithaSulakshana/qrypta/issues"
+Changelog = "https://github.com/NirmithaSulakshana/qrypta/blob/main/CHANGELOG.md"
+
+[project.gui-scripts]
+qrypta = "qrypta.gui:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "qrypta.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 140
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]

@@ -1,0 +1,75 @@
+name: Release
+
+# Push a tag such as v1.0.0 to build the installer and publish a GitHub Release.
+# You can also run it manually (Actions tab) to test the build without releasing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev,build]"
+
+      - name: Run tests
+        run: python -m pytest
+
+      - name: Read version and check it matches the tag
+        id: ver
+        shell: pwsh
+        run: |
+          $v = python -c "import qrypta; print(qrypta.__version__)"
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -ne "v$v") {
+            throw "Tag ${{ github.ref_name }} does not match package version $v"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build app with PyInstaller
+        run: >
+          python -m PyInstaller --noconfirm --windowed --name QRYPTA
+          --icon assets/icon.ico --add-data "assets/icon.ico;assets"
+          --paths src --collect-submodules qrcode packaging/entry.py
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" installer\qrypta.iss
+
+      - name: Create SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist-installer\*.exe | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          } | Out-File dist-installer\SHA256SUMS.txt -Encoding ascii
+
+      - name: Keep build files as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QRYPTA-installer
+          path: dist-installer/*
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-installer/*.exe
+            dist-installer/SHA256SUMS.txt
+          generate_release_notes: true
